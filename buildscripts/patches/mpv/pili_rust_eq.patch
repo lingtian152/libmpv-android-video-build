@@ -2,7 +2,7 @@ diff --git a/audio/filter/af_pili_eq.c b/audio/filter/af_pili_eq.c
 new file mode 100644
 --- /dev/null
 +++ b/audio/filter/af_pili_eq.c
-@@ -0,0 +1,206 @@
+@@ -0,0 +1,204 @@
 +#include <math.h>
 +#include <stdlib.h>
 +#include <string.h>
@@ -58,10 +58,8 @@ new file mode 100644
 +    if (p->dsp)
 +        pili_audio_dsp_destroy(p->dsp);
 +    p->dsp = pili_audio_dsp_create((uint32_t)sample_rate, (uint32_t)channels);
-+    if (!p->dsp) {
-+        MP_ERR(f, "could not create Rust PCM DSP for input format\n");
++    if (!p->dsp)
 +        return false;
-+    }
 +    mp_aframe_config_copy(p->format, frame);
 +    return pili_audio_dsp_set_gains(p->dsp, p->gains, PILI_EQ_BANDS);
 +}
