@@ -20,13 +20,14 @@ if [ -z "${rust_target:-}" ]; then
     echo "Rust target triple was not configured for this Android ABI" >&2
     exit 1
 fi
-target_key=$(echo "$rust_target" | tr '[:lower:]-' '[:upper:]_')
+target_key=${rust_target^^}
+target_key=${target_key//-/_}
 cargo_linker_var="CARGO_TARGET_${target_key}_LINKER"
 export "$cargo_linker_var=$CC"
 CARGO_TARGET_DIR="$rust_dir/target" cargo build \
     --manifest-path "$rust_dir/Cargo.toml" \
     --target "$rust_target" --release
-export LDFLAGS="$LDFLAGS -L$rust_dir/target/$rust_target/release -lpiliplus_audio_dsp"
+export LDFLAGS="$LDFLAGS -L$rust_dir/target/$rust_target/release -lpiliplus_audio_dsp -ldl -lm"
 
 unset CC CXX # meson wants these unset
 
