@@ -7,7 +7,7 @@ use std::{
 };
 
 const BANDS: usize = 10;
-const MAX_CHANNELS: usize = 8;
+const MAX_CHANNELS: usize = 32;
 const FREQUENCIES: [f32; BANDS] = [
     31.25, 62.5, 125.0, 250.0, 500.0, 1_000.0, 2_000.0, 4_000.0, 8_000.0, 16_000.0,
 ];
@@ -226,10 +226,20 @@ mod tests {
     #[test]
     fn rejects_invalid_audio_shapes() {
         assert!(AudioDsp::new(48_000, 0).is_none());
-        assert!(AudioDsp::new(48_000, 9).is_none());
+        assert!(AudioDsp::new(48_000, 33).is_none());
+        assert!(AudioDsp::new(48_000, 16).is_some());
         let dsp = AudioDsp::new(48_000, 2).unwrap();
         let state = unsafe { &mut *dsp.state.get() };
         assert!(!state.process(&dsp.requested, &dsp.revision, &mut [0.0; 3]));
+    }
+
+    #[test]
+    fn non_finite_pcm_samples_are_sanitized() {
+        let dsp = AudioDsp::new(48_000, 2).unwrap();
+        let mut pcm = [f32::NAN, f32::INFINITY, 0.25, -0.25];
+        let state = unsafe { &mut *dsp.state.get() };
+        assert!(state.process(&dsp.requested, &dsp.revision, &mut pcm));
+        assert_eq!(pcm, [0.0, 0.0, 0.25, -0.25]);
     }
 
     #[test]
