@@ -51,7 +51,7 @@ new file mode 100644
 +    p->dsp = pili_audio_dsp_create(mp_aframe_get_rate(frame),
 +                                   mp_aframe_get_channels(frame));
 +    if (!p->dsp) {
-+        MP_ERR(f, "could not create Rust PCM DSP for input format\n");
++        MP_ERR(f, "could not create Rust PCM DSP for input format\\n");
 +        return false;
 +    }
 +    mp_aframe_config_copy(p->format, frame);
@@ -165,7 +165,7 @@ new file mode 100644
 diff --git a/filters/user_filters.c b/filters/user_filters.c
 --- a/filters/user_filters.c
 +++ b/filters/user_filters.c
-@@ -39,6 +39,7 @@ const struct mp_user_filter_entry *af_list[] = {
+@@ -48,6 +48,7 @@ const struct mp_user_filter_entry *af_list[] = {
      &af_lavcac3enc,
      &af_drop,
 +    &af_pili_eq,
@@ -173,14 +173,14 @@ diff --git a/filters/user_filters.c b/filters/user_filters.c
 diff --git a/filters/user_filters.h b/filters/user_filters.h
 --- a/filters/user_filters.h
 +++ b/filters/user_filters.h
-@@ -29,6 +29,7 @@ extern const struct mp_user_filter_entry af_lavcac3enc;
+@@ -25,6 +25,7 @@ extern const struct mp_user_filter_entry af_lavcac3enc;
  extern const struct mp_user_filter_entry af_drop;
 +extern const struct mp_user_filter_entry af_pili_eq;
  
 diff --git a/meson.build b/meson.build
 --- a/meson.build
 +++ b/meson.build
-@@ -56,6 +56,7 @@ sources = files(
+@@ -53,6 +53,7 @@ sources = files(
      'audio/filter/af_drop.c',
 +    'audio/filter/af_pili_eq.c',
      'audio/filter/af_format.c',
