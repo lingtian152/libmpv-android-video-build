@@ -338,6 +338,26 @@ mod tests {
     }
 
     #[test]
+    fn c_abi_round_trip_and_null_guards() {
+        let null = std::ptr::null_mut();
+        let gains = [0.0_f32, 0.0, 6.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
+
+        assert!(!unsafe { pili_audio_dsp_set_gains(null, gains.as_ptr(), BANDS) });
+        assert!(!unsafe { pili_audio_dsp_process(null, std::ptr::null_mut(), 0) });
+
+        let handle = pili_audio_dsp_create(48_000, 2);
+        assert!(!handle.is_null());
+        assert!(unsafe { pili_audio_dsp_set_gains(handle, gains.as_ptr(), BANDS) });
+
+        let mut pcm = [0.0_f32; 2];
+        assert!(unsafe { pili_audio_dsp_process(handle, pcm.as_mut_ptr(), 1) });
+        unsafe {
+            pili_audio_dsp_destroy(handle);
+            pili_audio_dsp_destroy(null);
+        }
+    }
+
+    #[test]
     fn gain_updates_are_clamped_and_non_finite_is_neutral() {
         let dsp = AudioDsp::new(48_000, 2).unwrap();
         assert!(dsp.set_gains(&[99.0, f32::NAN, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]));
