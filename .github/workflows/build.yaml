@@ -2,6 +2,9 @@ name: Build libmpv-android
 
 on:
   pull_request:
+  push:
+    branches:
+      - feat/piliplus-rust-pcm-eq
   workflow_dispatch:
     inputs:
       release:
@@ -18,7 +21,7 @@ permissions:
   contents: write
 
 env:
-  NDK_VER: 27.1.12297006
+  NDK_VER: 29.0.14206865
 
 jobs:
   build:
@@ -28,6 +31,14 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: armv7-linux-androideabi,aarch64-linux-android,i686-linux-android,x86_64-linux-android
+      - name: Test Rust PCM DSP
+        run: |
+          cargo fmt --manifest-path buildscripts/rust/audio_dsp/Cargo.toml -- --check
+          cargo test --manifest-path buildscripts/rust/audio_dsp/Cargo.toml
       - name: Setup Java JDK
         uses: actions/setup-java@v5
         with:
@@ -50,6 +61,24 @@ jobs:
         run: |
           sudo chmod +x bundle_default.sh
           ./bundle_default.sh
+      - name: Verify packaged Rust EQ filter for all Android ABIs
+        run: |
+          set -euo pipefail
+          tmpdir=$(mktemp -d)
+          trap 'rm -rf "$tmpdir"' EXIT
+          for item in \
+            "arm64-v8a:default-arm64-v8a.jar" \
+            "armeabi-v7a:default-armeabi-v7a.jar" \
+            "x86:default-x86.jar" \
+            "x86_64:default-x86_64.jar"; do
+            abi="${item%%:*}"
+            jar="${item#*:}"
+            entry="lib/${abi}/libmpv.so"
+            unzip -p "output/${jar}" "${entry}" > "${tmpdir}/libmpv.so"
+            test -s "${tmpdir}/libmpv.so"
+            strings "${tmpdir}/libmpv.so" | grep -F "pili_eq" >/dev/null
+            echo "Verified pili_eq in ${jar}"
+          done
       # - name: Bundle (full)
       #   working-directory: ./buildscripts
       #   run: |
