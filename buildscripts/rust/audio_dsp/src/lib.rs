@@ -3,6 +3,7 @@
 
 use std::{
     cell::UnsafeCell,
+    hint::spin_loop,
     sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering},
 };
 
@@ -79,12 +80,16 @@ pub struct AudioDsp {
     requested: [AtomicU32; BANDS],
     revision: AtomicUsize,
     processing: AtomicBool,
+    updating: AtomicBool,
     state: UnsafeCell<DspState>,
 }
 
 /// Non-blocking exclusive access to the single-threaded DSP state.
 /// Concurrent audio callbacks fail open instead of racing through `UnsafeCell`.
 struct ProcessingGuard<'a>(&'a AtomicBool);
+
+/// Serializes control-thread gain writers; audio processing never waits on it.
+struct UpdateGuard<'a>(&'a AtomicBool);
 
 impl<'a> ProcessingGuard<'a> {
     fn try_acquire(flag: &'a AtomicBool) -> Option<Self> {
@@ -94,14 +99,33 @@ impl<'a> ProcessingGuard<'a> {
     }
 }
 
+impl<'a> UpdateGuard<'a> {
+    fn acquire(flag: &'a AtomicBool) -> Self {
+        while flag
+            .compare_exchange_weak(false, true, Ordering::Acquire, Ordering::Relaxed)
+            .is_err()
+        {
+            spin_loop();
+        }
+        Self(flag)
+    }
+}
+
+impl Drop for UpdateGuard<'_> {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::Release);
+    }
+}
+
 impl Drop for ProcessingGuard<'_> {
     fn drop(&mut self) {
         self.0.store(false, Ordering::Release);
     }
 }
 
-// SAFETY: the only cross-thread mutable fields are atomics. DspState is accessed
-// by one serialized audio-processing thread; control threads only touch atomics.
+// SAFETY: control threads only touch atomics. The processing flag grants one
+// audio callback exclusive access to DspState; gain writers publish coherent
+// snapshots through the revision sequence and never touch DspState directly.
 unsafe impl Send for AudioDsp {}
 unsafe impl Sync for AudioDsp {}
 
@@ -123,6 +147,7 @@ impl AudioDsp {
             requested: std::array::from_fn(|_| AtomicU32::new(0.0_f32.to_bits())),
             revision: AtomicUsize::new(0),
             processing: AtomicBool::new(false),
+            updating: AtomicBool::new(false),
             state: UnsafeCell::new(DspState {
                 sample_rate: sample_rate as f32,
                 channels: channels as usize,
@@ -138,6 +163,9 @@ impl AudioDsp {
         if gains.len() != BANDS {
             return false;
         }
+
+        let _update = UpdateGuard::acquire(&self.updating);
+        self.revision.fetch_add(1, Ordering::AcqRel);
 
         for (slot, gain) in self.requested.iter().zip(gains.iter().copied()) {
             let safe = if gain.is_finite() {
@@ -161,16 +189,23 @@ impl DspState {
         revision: &AtomicUsize,
     ) {
         let revision = revision.load(Ordering::Acquire);
-        if revision == self.seen_revision {
+        // Odd revisions mean a control thread is currently publishing gains.
+        if revision == self.seen_revision || revision & 1 != 0 {
             return;
         }
 
+        let mut target = [Coefficients::default(); BANDS];
         for band in 0..BANDS {
             let gain = f32::from_bits(requested[band].load(Ordering::Relaxed));
-            self.target[band] =
-                Coefficients::peaking(self.sample_rate, FREQUENCIES[band], gain);
+            target[band] = Coefficients::peaking(self.sample_rate, FREQUENCIES[band], gain);
         }
 
+        // Do not publish a torn snapshot if a writer started during the read.
+        if revision.load(Ordering::Acquire) != revision {
+            return;
+        }
+
+        self.target = target;
         self.seen_revision = revision;
     }
 
