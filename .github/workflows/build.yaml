@@ -2,6 +2,9 @@ name: Build libmpv-android
 
 on:
   pull_request:
+  push:
+    branches:
+      - feat/piliplus-rust-pcm-eq
   workflow_dispatch:
     inputs:
       release:
