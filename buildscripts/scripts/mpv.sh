@@ -14,6 +14,19 @@ else
 	exit 255
 fi
 
+# Build the Rust PCM DSP as an Android-target static library and link it into libmpv.
+rust_dir="$DIR/rust/audio_dsp"
+if [ -z "${rust_target:-}" ]; then
+    echo "Rust target triple was not configured for this Android ABI" >&2
+    exit 1
+fi
+target_key=$(echo "$rust_target" | tr '[:lower:]-' '[:upper:]_')
+export CARGO_TARGET_${target_key}_LINKER="$CC"
+CARGO_TARGET_DIR="$rust_dir/target" cargo build \
+    --manifest-path "$rust_dir/Cargo.toml" \
+    --target "$rust_target" --release
+export LDFLAGS="$LDFLAGS -L$rust_dir/target/$rust_target/release -lpiliplus_audio_dsp"
+
 unset CC CXX # meson wants these unset
 
 meson setup $build --cross-file "$prefix_dir"/crossfile.txt \
