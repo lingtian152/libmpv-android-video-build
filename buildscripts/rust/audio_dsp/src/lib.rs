@@ -3,7 +3,7 @@
 
 use std::{
     cell::UnsafeCell,
-    sync::atomic::{AtomicU32, AtomicUsize, Ordering},
+    sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering},
 };
 
 const BANDS: usize = 10;
@@ -78,7 +78,26 @@ struct DspState {
 pub struct AudioDsp {
     requested: [AtomicU32; BANDS],
     revision: AtomicUsize,
+    processing: AtomicBool,
     state: UnsafeCell<DspState>,
+}
+
+/// Non-blocking exclusive access to the single-threaded DSP state.
+/// Concurrent audio callbacks fail open instead of racing through `UnsafeCell`.
+struct ProcessingGuard<'a>(&'a AtomicBool);
+
+impl<'a> ProcessingGuard<'a> {
+    fn try_acquire(flag: &'a AtomicBool) -> Option<Self> {
+        flag.compare_exchange(false, true, Ordering::Acquire, Ordering::Relaxed)
+            .ok()
+            .map(|_| Self(flag))
+    }
+}
+
+impl Drop for ProcessingGuard<'_> {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::Release);
+    }
 }
 
 // SAFETY: the only cross-thread mutable fields are atomics. DspState is accessed
@@ -103,6 +122,7 @@ impl AudioDsp {
         Some(Self {
             requested: std::array::from_fn(|_| AtomicU32::new(0.0_f32.to_bits())),
             revision: AtomicUsize::new(0),
+            processing: AtomicBool::new(false),
             state: UnsafeCell::new(DspState {
                 sample_rate: sample_rate as f32,
                 channels: channels as usize,
@@ -253,6 +273,12 @@ pub unsafe extern "C" fn pili_audio_dsp_process(
         return true;
     }
 
+    // Never block the real-time audio thread. If mpv invokes this filter
+    // concurrently, leave the frame untouched so the caller can bypass EQ.
+    let Some(_processing) = ProcessingGuard::try_acquire(&dsp.processing) else {
+        return false;
+    };
+
     let state = unsafe { &mut *dsp.state.get() };
     if frames > usize::MAX / state.channels {
         return false;
@@ -355,6 +381,22 @@ mod tests {
             pili_audio_dsp_destroy(handle);
             pili_audio_dsp_destroy(null);
         }
+    }
+
+    #[test]
+    fn concurrent_processing_is_rejected_without_mutating_pcm() {
+        let handle = pili_audio_dsp_create(48_000, 2);
+        assert!(!handle.is_null());
+        let dsp = unsafe { &*handle };
+        dsp.processing.store(true, Ordering::Relaxed);
+
+        let mut pcm = [0.25_f32, -0.25];
+        let original = pcm;
+        assert!(!unsafe { pili_audio_dsp_process(handle, pcm.as_mut_ptr(), 1) });
+        assert_eq!(pcm, original);
+
+        dsp.processing.store(false, Ordering::Relaxed);
+        unsafe { pili_audio_dsp_destroy(handle) };
     }
 
     #[test]
