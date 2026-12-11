@@ -32,6 +32,10 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
         with:
           targets: armv7-linux-androideabi,aarch64-linux-android,i686-linux-android,x86_64-linux-android
+      - name: Test Rust PCM DSP
+        run: |
+          cargo fmt --manifest-path buildscripts/rust/audio_dsp/Cargo.toml -- --check
+          cargo test --manifest-path buildscripts/rust/audio_dsp/Cargo.toml
       - name: Setup Java JDK
         uses: actions/setup-java@v5
         with:
