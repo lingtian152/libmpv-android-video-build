@@ -58,7 +58,38 @@ new file mode 100644
 +    return pili_audio_dsp_set_gains(p->dsp, p->gains, PILI_EQ_BANDS);
 +}
 +
-+static void af_pili_eq_process(struct mp_filter *f)
++static bool af_pili_eq_command(struct mp_filter *f,
+                                struct mp_filter_command *cmd)
+{
+    struct priv *p = f->priv;
+    if (cmd->type != MP_FILTER_COMMAND_TEXT ||
+        !cmd->cmd || strcmp(cmd->cmd, "set-gains") != 0 || !cmd->arg)
+        return false;
+
+    float gains[PILI_EQ_BANDS];
+    const char *cursor = cmd->arg;
+    for (int i = 0; i < PILI_EQ_BANDS; i++) {
+        char *end = NULL;
+        gains[i] = strtof(cursor, &end);
+        if (end == cursor)
+            return false;
+        if (i + 1 < PILI_EQ_BANDS) {
+            if (*end != ',')
+                return false;
+            cursor = end + 1;
+        } else if (*end != '\\0') {
+            return false;
+        }
+    }
+
+    for (int i = 0; i < PILI_EQ_BANDS; i++)
+        p->gains[i] = gains[i];
+    if (p->dsp)
+        return pili_audio_dsp_set_gains(p->dsp, p->gains, PILI_EQ_BANDS);
+    return true;
+}
+
+static void af_pili_eq_process(struct mp_filter *f)
 +{
 +    struct priv *p = f->priv;
 +    if (!mp_pin_can_transfer_data(f->ppins[1], p->in_pin))
