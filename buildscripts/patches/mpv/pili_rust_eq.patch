@@ -2,7 +2,7 @@ diff --git a/audio/filter/af_pili_eq.c b/audio/filter/af_pili_eq.c
 new file mode 100644
 --- /dev/null
 +++ b/audio/filter/af_pili_eq.c
-@@ -0,0 +1,204 @@
+@@ -0,0 +1,209 @@
 +#include <math.h>
 +#include <stdlib.h>
 +#include <string.h>
@@ -112,15 +112,20 @@ new file mode 100644
 +    }
 +
 +    struct mp_aframe *audio = frame.data;
-+    uint8_t **planes = mp_aframe_get_data_rw(audio);
 +    int frames = mp_aframe_get_size(audio);
-+    if (frames < 0 || !planes || (frames > 0 && !planes[0])) {
++    if (frames < 0) {
 +        mp_frame_unref(&frame);
 +        mp_filter_internal_mark_failed(f);
 +        return;
 +    }
 +    if (frames == 0) {
 +        mp_pin_in_write(f->ppins[1], frame);
++        return;
++    }
++    uint8_t **planes = mp_aframe_get_data_rw(audio);
++    if (!planes || !planes[0]) {
++        mp_frame_unref(&frame);
++        mp_filter_internal_mark_failed(f);
 +        return;
 +    }
 +    // Unsupported rates/channel layouts must not break playback. Pass the
