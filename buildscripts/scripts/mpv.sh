@@ -47,4 +47,12 @@ meson setup $build --cross-file "$prefix_dir"/crossfile.txt \
 ninja -C $build -j$cores
 DESTDIR="$prefix_dir" ninja -C $build install
 
+# Fail the ABI build if the Rust C ABI was discarded or not linked into libmpv.
+for symbol in pili_audio_dsp_create pili_audio_dsp_set_gains pili_audio_dsp_process pili_audio_dsp_destroy; do
+    llvm-nm -D "$prefix_dir/lib/libmpv.so" | grep -q "$symbol" || {
+        echo "Missing Rust DSP symbol in libmpv.so: $symbol" >&2
+        exit 1
+    }
+done
+
 ln -sf "$prefix_dir"/lib/libmpv.so "$native_dir"
