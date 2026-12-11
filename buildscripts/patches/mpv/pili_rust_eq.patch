@@ -2,7 +2,7 @@ diff --git a/audio/filter/af_pili_eq.c b/audio/filter/af_pili_eq.c
 new file mode 100644
 --- /dev/null
 +++ b/audio/filter/af_pili_eq.c
-@@ -0,0 +1,178 @@
+@@ -0,0 +1,202 @@
 +#include <math.h>
 +#include <stdlib.h>
 +#include <string.h>
