@@ -3,6 +3,7 @@ name = "piliplus_audio_dsp"
 version = "0.1.0"
 edition = "2021"
 publish = false
+license = "GPL-3.0-only"
 
 [lib]
 crate-type = ["cdylib", "staticlib", "rlib"]
