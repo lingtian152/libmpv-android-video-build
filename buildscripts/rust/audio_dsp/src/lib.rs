@@ -183,11 +183,7 @@ impl AudioDsp {
 
 impl DspState {
     #[inline]
-    fn refresh_targets(
-        &mut self,
-        requested: &[AtomicU32; BANDS],
-        revision: &AtomicUsize,
-    ) {
+    fn refresh_targets(&mut self, requested: &[AtomicU32; BANDS], revision: &AtomicUsize) {
         let observed_revision = revision.load(Ordering::Acquire);
         // Odd revisions mean a control thread is currently publishing gains.
         if observed_revision == self.seen_revision || observed_revision & 1 != 0 {
@@ -239,9 +235,7 @@ impl DspState {
                         0.0
                     };
                     let state = &mut self.states[band][channel];
-                    let output = coeff.b0 * input
-                        + coeff.b1 * state.x1
-                        + coeff.b2 * state.x2
+                    let output = coeff.b0 * input + coeff.b1 * state.x1 + coeff.b2 * state.x2
                         - coeff.a1 * state.y1
                         - coeff.a2 * state.y2;
 
@@ -358,9 +352,8 @@ mod tests {
 
         let mut pcm = Vec::with_capacity(8192 * 2);
         for frame in 0..8192 {
-            let sample = (2.0 * std::f32::consts::PI * 125.0 * frame as f32 / 48_000.0)
-                .sin()
-                * 0.25;
+            let sample =
+                (2.0 * std::f32::consts::PI * 125.0 * frame as f32 / 48_000.0).sin() * 0.25;
             pcm.extend_from_slice(&[sample, sample]);
         }
 
