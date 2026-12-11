@@ -21,7 +21,8 @@ if [ -z "${rust_target:-}" ]; then
     exit 1
 fi
 target_key=$(echo "$rust_target" | tr '[:lower:]-' '[:upper:]_')
-export CARGO_TARGET_${target_key}_LINKER="$CC"
+cargo_linker_var="CARGO_TARGET_${target_key}_LINKER"
+export "$cargo_linker_var=$CC"
 CARGO_TARGET_DIR="$rust_dir/target" cargo build \
     --manifest-path "$rust_dir/Cargo.toml" \
     --target "$rust_target" --release
