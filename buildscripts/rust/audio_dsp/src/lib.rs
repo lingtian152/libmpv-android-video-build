@@ -188,9 +188,9 @@ impl DspState {
         requested: &[AtomicU32; BANDS],
         revision: &AtomicUsize,
     ) {
-        let revision = revision.load(Ordering::Acquire);
+        let observed_revision = revision.load(Ordering::Acquire);
         // Odd revisions mean a control thread is currently publishing gains.
-        if revision == self.seen_revision || revision & 1 != 0 {
+        if observed_revision == self.seen_revision || observed_revision & 1 != 0 {
             return;
         }
 
@@ -201,12 +201,12 @@ impl DspState {
         }
 
         // Do not publish a torn snapshot if a writer started during the read.
-        if revision.load(Ordering::Acquire) != revision {
+        if revision.load(Ordering::Acquire) != observed_revision {
             return;
         }
 
         self.target = target;
-        self.seen_revision = revision;
+        self.seen_revision = observed_revision;
     }
 
     fn process(
