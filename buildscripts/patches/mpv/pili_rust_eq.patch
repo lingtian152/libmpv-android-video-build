@@ -7,6 +7,8 @@ new file mode 100644
 +#include <stdlib.h>
 +#include <string.h>
 +
++#include "common/common.h"
++
 +#include "audio/aframe.h"
 +#include "audio/format.h"
 +#include "filters/f_autoconvert.h"
