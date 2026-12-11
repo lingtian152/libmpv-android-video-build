@@ -52,7 +52,7 @@ new file mode 100644
 +    p->dsp = pili_audio_dsp_create(mp_aframe_get_rate(frame),
 +                                   mp_aframe_get_channels(frame));
 +    if (!p->dsp) {
-+        MP_ERR(f, "could not create Rust PCM DSP for input format\\n");
++        MP_ERR(f, "could not create Rust PCM DSP for input format\n");
 +        return false;
 +    }
 +    mp_aframe_config_copy(p->format, frame);
@@ -78,7 +78,7 @@ new file mode 100644
 +            if (*end != ',')
 +                return false;
 +            cursor = end + 1;
-+        } else if (*end != '\\0') {
++        } else if (*end != '\0') {
 +            return false;
 +        }
 +    }
