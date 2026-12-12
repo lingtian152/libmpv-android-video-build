@@ -70,7 +70,6 @@ jobs:
           for item in \
             "arm64-v8a:default-arm64-v8a.jar" \
             "armeabi-v7a:default-armeabi-v7a.jar" \
-            "x86:default-x86.jar" \
             "x86_64:default-x86_64.jar"; do
             abi="${item%%:*}"
             jar="${item#*:}"
