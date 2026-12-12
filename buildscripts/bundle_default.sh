@@ -59,10 +59,16 @@ rm -r lib/*/libflutter.so
 #     cp ../../../../../../../../../sdk/android-sdk-linux/ndk/25.2.9519653/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/${pair}/libc++_shared.so lib/${arch}
 # done
 
-zip -q -r "default-arm64-v8a.jar"                lib/arm64-v8a
-zip -q -r "default-armeabi-v7a.jar"              lib/armeabi-v7a
-zip -q -r "default-x86.jar"                      lib/x86
-zip -q -r "default-x86_64.jar"                   lib/x86_64
+# Flutter's Android APK currently packages arm64-v8a, armeabi-v7a and
+# x86_64. Only create archives for ABIs actually present in the APK; an
+# absent ABI (notably legacy x86) must not emit an empty JAR or fail the build.
+for abi in arm64-v8a armeabi-v7a x86 x86_64; do
+  if [ -d "lib/${abi}" ] && find "lib/${abi}" -maxdepth 1 -type f -name 'libmpv.so' -print -quit | grep -q .; then
+    zip -q -r "default-${abi}.jar" "lib/${abi}"
+  else
+    echo "Skipping ${abi}: no libmpv.so packaged in APK"
+  fi
+done
 
 mkdir -p ../../../../../../../../../../output
 
